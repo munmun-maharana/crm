@@ -53,10 +53,10 @@
                 </select>
                 @if(($pipeline ?? 'crm') === 'call_crm')
                     <span class="crm-toolbar-split"></span>
-                    <select name="area" id="crmArea" class="crm-toolbar-select" title="Filter by Area">
-                        <option value="">All Areas</option>
-                        @foreach($areaOptions ?? [] as $aOpt)
-                            <option value="{{ $aOpt }}" @selected(strtolower((string)($area ?? '')) === strtolower((string)$aOpt))>{{ $aOpt }}</option>
+                    <select name="route" id="crmArea" class="crm-toolbar-select" title="Filter by Route">
+                        <option value="">All Routes</option>
+                        @foreach($routeOptions ?? [] as $rOpt)
+                            <option value="{{ $rOpt }}" @selected(strtolower((string)($routeFilter ?? '')) === strtolower((string)$rOpt))>{{ $rOpt }}</option>
                         @endforeach
                     </select>
                 @endif

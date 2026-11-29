@@ -61,6 +61,7 @@ class CustomerController extends Controller
         $filter = $request->string('filter')->toString();
         $assignedTo = $request->integer('assigned_to') ?: null;
         $area = trim($request->string('area')->toString());
+        $routeFilter = trim($request->string('route')->toString());
         $productPending = $request->integer('product_pending') ?: null;
         $listRoute = match ($pipeline) {
             'operations' => 'operations.index',
@@ -93,6 +94,14 @@ class CustomerController extends Controller
                 $query->where(function ($sub) use ($area) {
                     $sub->where('meta->area', $area)
                         ->orWhere('meta->area', 'like', "%{$area}%");
+                });
+            })
+            ->when($routeFilter !== '', function ($query) use ($routeFilter) {
+                $query->where(function ($sub) use ($routeFilter) {
+                    $sub->where('city', $routeFilter)
+                        ->orWhere('city', 'like', "%{$routeFilter}%")
+                        ->orWhere('meta->route', $routeFilter)
+                        ->orWhere('meta->route', 'like', "%{$routeFilter}%");
                 });
             })
             ->when($filter === 'follow_up_today', function ($query) {
@@ -152,6 +161,14 @@ class CustomerController extends Controller
             $countQuery->where(function ($sub) use ($area) {
                 $sub->where('meta->area', $area)
                     ->orWhere('meta->area', 'like', "%{$area}%");
+            });
+        }
+        if ($routeFilter !== '') {
+            $countQuery->where(function ($sub) use ($routeFilter) {
+                $sub->where('city', $routeFilter)
+                    ->orWhere('city', 'like', "%{$routeFilter}%")
+                    ->orWhere('meta->route', $routeFilter)
+                    ->orWhere('meta->route', 'like', "%{$routeFilter}%");
             });
         }
         if ($assignedTo && $request->user()->canSeeAllRecords() && $pipeline !== 'call_crm') {
@@ -275,6 +292,7 @@ class CustomerController extends Controller
         $pincodeDirectory = $this->getPincodeDirectory();
 
         $areaOptions = [];
+        $routeOptions = [];
         if ($pipeline === 'call_crm') {
             $pincodeAreas = collect();
             if (Schema::hasTable('pincodes')) {
@@ -289,6 +307,28 @@ class CustomerController extends Controller
                 ->filter();
             $areaOptions = $pincodeAreas->merge($customerAreas)
                 ->map(fn ($a) => trim((string) $a))
+                ->filter()
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+
+            $routeField = CrmField::inPipeline('call_crm')->ordered()->get()->first(function ($f) {
+                return str_contains(strtolower((string) $f->key), 'route')
+                    || str_contains(strtolower((string) $f->label), 'route');
+            });
+            $configuredRoutes = collect($routeField?->options ?? []);
+            $cityRoutes = Customer::where('pipeline', 'call_crm')
+                ->whereNotNull('city')
+                ->where('city', '!=', '')
+                ->pluck('city');
+            $metaRoutes = Customer::where('pipeline', 'call_crm')
+                ->whereNotNull('meta')
+                ->get(['id', 'meta'])
+                ->map(fn ($c) => data_get($c->meta, 'route'))
+                ->filter();
+            $routeOptions = $configuredRoutes->merge($cityRoutes)->merge($metaRoutes)
+                ->map(fn ($r) => trim((string) $r))
                 ->filter()
                 ->unique()
                 ->sort()
@@ -391,7 +431,7 @@ class CustomerController extends Controller
         }
 
         return view('customers.index', compact(
-            'customers', 'agents', 'q', 'status', 'filter', 'assignedTo', 'area', 'areaOptions', 'pincodeDirectory', 'formFields', 'tableFields', 'excelFields', 'pipeline', 'listRoute', 'statusOptions', 'statusCards', 'allActiveProducts', 'productCards', 'productPending', 'opsAnalytics', 'dateSort'
+            'customers', 'agents', 'q', 'status', 'filter', 'assignedTo', 'area', 'areaOptions', 'routeFilter', 'routeOptions', 'pincodeDirectory', 'formFields', 'tableFields', 'excelFields', 'pipeline', 'listRoute', 'statusOptions', 'statusCards', 'allActiveProducts', 'productCards', 'productPending', 'opsAnalytics', 'dateSort'
         ));
     }
 
