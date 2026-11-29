@@ -73,7 +73,8 @@ class CustomerController extends Controller
             $status = 'interested';
         }
 
-        $dateSort = strtolower($request->string('date_sort')->toString()) === 'asc' ? 'asc' : 'desc';
+        $rawSort = strtolower($request->string('date_sort')->toString());
+        $dateSort = in_array($rawSort, ['asc', 'latest_id'], true) ? $rawSort : 'desc';
 
         $customers = $this->mappedCustomers($request)
             ->inPipeline($pipeline)
@@ -118,7 +119,9 @@ class CustomerController extends Controller
                     });
             })
             ->when($filter !== 'follow_up_today', function ($query) use ($dateSort) {
-                if ($dateSort === 'asc') {
+                if ($dateSort === 'latest_id') {
+                    $query->orderByDesc('id');
+                } elseif ($dateSort === 'asc') {
                     $query->orderByRaw('COALESCE(follow_up_at, created_at) ASC, id ASC');
                 } else {
                     $todayEnd = now()->endOfDay()->toDateTimeString();
@@ -395,7 +398,8 @@ class CustomerController extends Controller
     public function requests(Request $request): View
     {
         abort_unless($request->user()->canAccessCrm(), 403);
-        $dateSort = strtolower($request->string('date_sort')->toString()) === 'asc' ? 'asc' : 'desc';
+        $rawSort = strtolower($request->string('date_sort')->toString());
+        $dateSort = in_array($rawSort, ['asc', 'latest_id'], true) ? $rawSort : 'desc';
 
         $customers = $this->mappedCustomers($request)
             ->inPipeline('crm')
