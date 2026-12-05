@@ -124,6 +124,7 @@ Route::middleware('auth')->group(function () {
 
         Route::post('/booking-slots', [BookingSlotController::class, 'store'])->name('booking-slots.store');
         Route::put('/booking-slots/setting', [BookingSlotController::class, 'updateSetting'])->name('booking-slots.setting');
+        Route::put('/booking-slots/bulk-update', [BookingSlotController::class, 'bulkUpdate'])->name('booking-slots.bulk-update');
         Route::put('/booking-slots/{bookingSlot}', [BookingSlotController::class, 'update'])->name('booking-slots.update');
         Route::delete('/booking-slots/date', [BookingSlotController::class, 'destroyDate'])->name('booking-slots.destroy-date');
         Route::delete('/booking-slots/{bookingSlot}', [BookingSlotController::class, 'destroy'])->name('booking-slots.destroy');

@@ -1145,39 +1145,61 @@ class CustomerController extends Controller
 
             if ($statusChanged && $targetStatus !== null) {
                 $lowerTarget = strtolower((string) $targetStatus);
+                $isCancelledTarget = in_array($lowerTarget, ['cancel', 'cancelled', 'canceled', 'lost'], true);
                 $newSlotStatus = match (true) {
                     in_array($lowerTarget, ['success', 'wash success', 'completed', 'converted'], true) => \App\Models\BookingSlot::STATUS_SUCCESS,
-                    in_array($lowerTarget, ['cancel', 'cancelled', 'canceled', 'lost'], true) => \App\Models\BookingSlot::STATUS_CANCELLED,
+                    $isCancelledTarget => \App\Models\BookingSlot::STATUS_AVAILABLE,
                     default => \App\Models\BookingSlot::STATUS_BOOKED,
                 };
 
-                $targetIds = array_values(array_filter([
-                    $customer->id,
-                    $customer->source_customer_id,
-                    $sourceCustomer?->id,
-                ]));
+                $slotMetaId = (int) data_get($customer->meta, 'booking_slot_id', 0);
+                if ($slotMetaId > 0) {
+                    $slotsToUpdate = \App\Models\BookingSlot::where('id', $slotMetaId)->get();
+                } else {
+                    $targetIds = array_values(array_filter([
+                        $customer->id,
+                        $customer->source_customer_id,
+                        $sourceCustomer?->id,
+                    ]));
 
-                $slotQuery = \App\Models\BookingSlot::query()->where(function ($q) use ($targetIds, $customer) {
-                    if (! empty($targetIds)) {
-                        $q->whereIn('customer_id', $targetIds);
-                    }
-                    if (trim((string) $customer->name) !== '') {
-                        $q->orWhereRaw('LOWER(customer_name) = ?', [strtolower(trim((string) $customer->name))]);
-                    }
-                });
+                    $slotQuery = \App\Models\BookingSlot::query()->where(function ($q) use ($targetIds, $customer) {
+                        if (! empty($targetIds)) {
+                            $q->whereIn('customer_id', $targetIds);
+                        }
+                        if (trim((string) $customer->name) !== '') {
+                            $q->orWhereRaw('LOWER(customer_name) = ?', [strtolower(trim((string) $customer->name))]);
+                        }
+                    });
 
-                $slotsToUpdate = collect();
-                if ($customer->follow_up_at) {
-                    $slotsToUpdate = (clone $slotQuery)
-                        ->whereDate('slot_date', $customer->follow_up_at->toDateString())
-                        ->get();
-                }
-                if ($slotsToUpdate->isEmpty()) {
-                    $slotsToUpdate = $slotQuery->latest('slot_date')->limit(1)->get();
+                    $slotsToUpdate = collect();
+                    if ($customer->follow_up_at) {
+                        $slotsToUpdate = (clone $slotQuery)
+                            ->whereDate('slot_date', $customer->follow_up_at->toDateString())
+                            ->get();
+                    }
+                    if ($slotsToUpdate->isEmpty()) {
+                        $slotsToUpdate = $slotQuery->latest('slot_date')->limit(1)->get();
+                    }
                 }
 
                 foreach ($slotsToUpdate as $bSlot) {
-                    $bSlot->update(['status' => $newSlotStatus]);
+                    if ($isCancelledTarget) {
+                        $bSlot->update([
+                            'status' => \App\Models\BookingSlot::STATUS_AVAILABLE,
+                            'customer_id' => null,
+                            'customer_name' => null,
+                            'customer_phone' => null,
+                            'car_model' => null,
+                            'service_type' => null,
+                            'mrp' => null,
+                            'selling_price' => null,
+                            'price' => null,
+                            'booked_by' => null,
+                            'booked_at' => null,
+                        ]);
+                    } else {
+                        $bSlot->update(['status' => $newSlotStatus]);
+                    }
                 }
             }
         }

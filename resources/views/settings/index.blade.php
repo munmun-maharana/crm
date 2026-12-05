@@ -1070,7 +1070,7 @@
                         </div>
                         <div x-show="dateMode === 'range'" x-cloak>
                             <label class="block text-[11px] font-bold text-slate-500 mb-1">End Date *</label>
-                            <input type="date" name="end_date" :required="dateMode === 'range'" value="{{ $slotDate ?? today()->toDateString() }}"
+                            <input type="date" name="end_date" :disabled="dateMode !== 'range'" :required="dateMode === 'range'" value="{{ $slotDate ?? today()->toDateString() }}"
                                    class="w-full rounded-lg border border-line px-3 py-2 text-[13px]">
                         </div>
                     </div>
@@ -1217,10 +1217,40 @@
                     </form>
                 @endforeach
 
+                <form method="POST" action="{{ route('booking-slots.bulk-update') }}" id="bulk-slot-form" class="hidden">
+                    @csrf @method('PUT')
+                </form>
+
+                @if(isset($bookingSlots) && $bookingSlots->isNotEmpty())
+                    <div class="px-4 py-2 border-b border-violet-200/80 bg-white/80 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wide text-indigo-900">Bulk Edit:</span>
+                            <select form="bulk-slot-form" name="bulk_status"
+                                    class="h-8 rounded-lg border border-line bg-white px-2.5 text-[11.5px] font-semibold text-ink">
+                                <option value="">Keep Row Status</option>
+                                <option value="available">Set Selected → Available</option>
+                                <option value="booked">Set Selected → Booked</option>
+                                <option value="success">Set Selected → Success</option>
+                                <option value="cancelled">Set Selected → Cancelled</option>
+                            </select>
+                            <button form="bulk-slot-form" type="submit"
+                                    class="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11.5px] font-bold transition shadow-2xs">
+                                Save All / Bulk Edit
+                            </button>
+                        </div>
+                        <span class="text-[10.5px] text-slate-500">Edit multiple rows &amp; click Save All</span>
+                    </div>
+                @endif
+
                 <div class="overflow-x-auto">
                     <table class="w-full text-[12px] border-collapse">
                         <thead>
                             <tr class="bg-mist text-slate-500 uppercase tracking-wide text-[11px]">
+                                <th class="text-center font-bold px-2.5 py-2.5 border-b border-r border-line w-8">
+                                    <input type="checkbox"
+                                           onclick="document.querySelectorAll('.bulk-slot-cb').forEach(cb => cb.checked = this.checked)"
+                                           class="rounded border-line text-indigo-600" title="Select all">
+                                </th>
                                 <th class="text-left font-bold px-3 py-2.5 border-b border-r border-line">Time Slot</th>
                                 <th class="text-left font-bold px-3 py-2.5 border-b border-r border-line">Start</th>
                                 <th class="text-left font-bold px-3 py-2.5 border-b border-r border-line">End</th>
@@ -1231,22 +1261,35 @@
                         </thead>
                         <tbody>
                             @forelse($bookingSlots ?? [] as $bSlot)
-                                @php $sfid = 'slot-form-' . $bSlot->id; @endphp
+                                @php
+                                    $sfid = 'slot-form-' . $bSlot->id;
+                                    $stVal = substr((string) $bSlot->start_time, 0, 5);
+                                    $etVal = substr((string) $bSlot->end_time, 0, 5);
+                                @endphp
                                 <tr class="border-b border-line hover:bg-mist/30" x-data="{ st: '{{ $bSlot->status }}' }">
+                                    <td class="px-2.5 py-2.5 border-r border-line text-center">
+                                        <input form="bulk-slot-form" type="checkbox" name="selected_ids[]" value="{{ $bSlot->id }}"
+                                               class="bulk-slot-cb rounded border-line text-indigo-600">
+                                    </td>
                                     <td class="px-3 py-2.5 border-r border-line font-semibold text-ink whitespace-nowrap">
                                         <div>{{ $bSlot->label }}</div>
                                         <div class="text-[10px] text-slate-400">{{ $bSlot->slot_date->format('d M Y') }}</div>
                                     </td>
                                     <td class="px-3 py-2.5 border-r border-line">
-                                        <input form="{{ $sfid }}" type="time" name="start_time" value="{{ $bSlot->start_time }}" required
+                                        <input form="{{ $sfid }}" type="time" name="start_time" value="{{ $stVal }}" required
+                                               oninput="document.getElementById('bulk-st-{{ $bSlot->id }}').value = this.value"
                                                class="rounded border border-line bg-white px-2 py-1 text-[12px]">
+                                        <input form="bulk-slot-form" type="hidden" id="bulk-st-{{ $bSlot->id }}" name="slots[{{ $bSlot->id }}][start_time]" value="{{ $stVal }}">
                                     </td>
                                     <td class="px-3 py-2.5 border-r border-line">
-                                        <input form="{{ $sfid }}" type="time" name="end_time" value="{{ $bSlot->end_time }}" required
+                                        <input form="{{ $sfid }}" type="time" name="end_time" value="{{ $etVal }}" required
+                                               oninput="document.getElementById('bulk-et-{{ $bSlot->id }}').value = this.value"
                                                class="rounded border border-line bg-white px-2 py-1 text-[12px]">
+                                        <input form="bulk-slot-form" type="hidden" id="bulk-et-{{ $bSlot->id }}" name="slots[{{ $bSlot->id }}][end_time]" value="{{ $etVal }}">
                                     </td>
                                     <td class="px-3 py-2.5 border-r border-line">
                                         <select form="{{ $sfid }}" name="status" x-model="st"
+                                                onchange="document.getElementById('bulk-stat-{{ $bSlot->id }}').value = this.value"
                                                 class="rounded border border-line px-2 py-1 text-[12px] font-semibold"
                                                 :class="st === 'available' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : (st === 'booked' ? 'bg-rose-50 text-rose-800 border-rose-200' : (st === 'success' ? 'bg-teal-50 text-teal-800 border-teal-200' : 'bg-slate-100 text-slate-600'))">
                                             <option value="available">Available</option>
@@ -1254,13 +1297,16 @@
                                             <option value="success">Success</option>
                                             <option value="cancelled">Cancelled</option>
                                         </select>
+                                        <input form="bulk-slot-form" type="hidden" id="bulk-stat-{{ $bSlot->id }}" name="slots[{{ $bSlot->id }}][status]" value="{{ $bSlot->status }}">
                                     </td>
                                     <td class="px-3 py-2.5 border-r border-line">
                                         <input form="{{ $sfid }}" type="text" name="customer_name"
                                                value="{{ $bSlot->customer_name }}"
+                                               oninput="document.getElementById('bulk-cust-{{ $bSlot->id }}').value = this.value"
                                                placeholder="Customer name (if booked)"
                                                :required="st === 'booked' || st === 'success'"
                                                class="w-full min-w-[160px] rounded border border-line bg-white px-2.5 py-1 text-[12px] font-semibold">
+                                        <input form="bulk-slot-form" type="hidden" id="bulk-cust-{{ $bSlot->id }}" name="slots[{{ $bSlot->id }}][customer_name]" value="{{ $bSlot->customer_name }}">
                                     </td>
                                     <td class="px-3 py-2.5 text-center whitespace-nowrap">
                                         <div class="inline-flex items-center gap-1.5">

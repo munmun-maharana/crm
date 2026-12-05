@@ -369,17 +369,21 @@ class BookingSlotController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate([
+        $mode = $request->input('mode', 'single') === 'range' ? 'range' : 'single';
+        $rules = [
             'mode' => ['nullable', 'in:single,range'],
             'start_date' => ['required', 'date'],
-            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             'slots' => ['required', 'array', 'min:1'],
-            'slots.*.start_time' => ['required', 'date_format:H:i'],
-            'slots.*.end_time' => ['required', 'date_format:H:i'],
-        ]);
+            'slots.*.start_time' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
+            'slots.*.end_time' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
+        ];
+        if ($mode === 'range') {
+            $rules['end_date'] = ['required', 'date', 'after_or_equal:start_date'];
+        }
+        $data = $request->validate($rules);
 
         $startDate = Carbon::parse($data['start_date'])->startOfDay();
-        $endDate = (! empty($data['end_date']) && ($data['mode'] ?? 'single') === 'range')
+        $endDate = ($mode === 'range' && ! empty($data['end_date']))
             ? Carbon::parse($data['end_date'])->startOfDay()
             : $startDate->copy();
 
@@ -449,8 +453,8 @@ class BookingSlotController extends Controller
     {
         $data = $request->validate([
             'slot_date' => ['nullable', 'date'],
-            'start_time' => ['required', 'date_format:H:i'],
-            'end_time' => ['required', 'date_format:H:i'],
+            'start_time' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
+            'end_time' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
             'status' => ['required', 'in:available,booked,success,cancelled'],
             'customer_name' => ['nullable', 'string', 'max:160'],
             'notes' => ['nullable', 'string', 'max:500'],
@@ -564,6 +568,60 @@ class BookingSlotController extends Controller
             'tab' => 'booking-slots',
             'slot_date' => $dateStr,
         ])->with('success', "Deleted {$deleted} slot(s) for {$dateStr}.");
+    }
+
+    /**
+     * Admin: Bulk update multiple booking slots at once.
+     */
+    public function bulkUpdate(Request $request): RedirectResponse
+    {
+        $slotsInput = (array) $request->input('slots', []);
+        $selectedIds = array_map('intval', (array) $request->input('selected_ids', []));
+        $bulkStatus = trim((string) $request->input('bulk_status', ''));
+        $allowedStatuses = ['available', 'booked', 'success', 'cancelled'];
+        if (! in_array($bulkStatus, $allowedStatuses, true)) {
+            $bulkStatus = '';
+        }
+
+        $updatedCount = 0;
+        foreach ($slotsInput as $id => $row) {
+            $slotId = (int) $id;
+            $slot = BookingSlot::find($slotId);
+            if (! $slot || ! is_array($row)) {
+                continue;
+            }
+
+            $st = substr(trim((string) ($row['start_time'] ?? $slot->start_time)), 0, 5);
+            $et = substr(trim((string) ($row['end_time'] ?? $slot->end_time)), 0, 5);
+            if (! preg_match('/^\d{2}:\d{2}$/', $st) || ! preg_match('/^\d{2}:\d{2}$/', $et) || $et <= $st) {
+                continue;
+            }
+
+            $status = (string) ($row['status'] ?? $slot->status);
+            if ($bulkStatus !== '' && in_array($slotId, $selectedIds, true)) {
+                $status = $bulkStatus;
+            }
+            if (! in_array($status, $allowedStatuses, true)) {
+                $status = $slot->status;
+            }
+
+            $customerName = trim((string) ($row['customer_name'] ?? ''));
+            $isBooked = in_array($status, [BookingSlot::STATUS_BOOKED, BookingSlot::STATUS_SUCCESS], true);
+
+            $slot->update([
+                'start_time' => $st,
+                'end_time' => $et,
+                'label' => BookingSlot::formatTimeLabel($st, $et),
+                'status' => $status,
+                'customer_name' => $isBooked ? ($customerName !== '' ? $customerName : ($slot->customer_name ?: 'Booked')) : null,
+                'customer_id' => $isBooked ? $slot->customer_id : null,
+                'booked_by' => $isBooked ? ($slot->booked_by ?: $request->user()->id) : null,
+                'booked_at' => $isBooked ? ($slot->booked_at ?: now()) : null,
+            ]);
+            $updatedCount++;
+        }
+
+        return back()->with('success', "Bulk updated {$updatedCount} booking slot" . ($updatedCount === 1 ? '' : 's') . '.');
     }
 
     /**
