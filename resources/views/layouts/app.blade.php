@@ -138,6 +138,14 @@
                             $canAccess = $navUser->canAccessProducts();
                             $route = 'products.index';
                             break;
+                        case 'inventory':
+                            $canAccess = $navUser->canAccessInventory();
+                            $route = 'inventory.index';
+                            break;
+                        case 'inventory_allocation':
+                            $canAccess = $navUser->canAccessInventory();
+                            $route = 'inventory-allocations.index';
+                            break;
                         case 'users':
                             $canAccess = $navUser->isAdmin();
                             $route = 'users.index';

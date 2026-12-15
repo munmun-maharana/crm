@@ -11,6 +11,7 @@ class InventoryItem extends Model
 {
     public const STATUSES = [
         'in_stock' => 'In stock',
+        'allocated' => 'Allocated',
         'assigned' => 'Assigned',
         'damaged' => 'Damaged',
         'repair' => 'Repair',
@@ -22,6 +23,10 @@ class InventoryItem extends Model
         'code',
         'quantity',
         'status',
+        'allocated_customer_id',
+        'allocated_customer_name',
+        'allocated_customer_phone',
+        'allocated_at',
         'held_by_user_id',
         'assigned_to_name',
         'notes',
@@ -33,12 +38,23 @@ class InventoryItem extends Model
         return [
             'meta' => 'array',
             'quantity' => 'integer',
+            'allocated_at' => 'datetime',
         ];
     }
 
     public function type(): BelongsTo
     {
         return $this->belongsTo(InventoryType::class, 'inventory_type_id');
+    }
+
+    public function allocatedCustomer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class, 'allocated_customer_id');
+    }
+
+    public function allocations(): HasMany
+    {
+        return $this->hasMany(InventoryAllocation::class, 'inventory_item_id')->latest('allocated_at');
     }
 
     public function heldBy(): BelongsTo
@@ -65,6 +81,52 @@ class InventoryItem extends Model
             'body' => $body,
             'changes' => $changes,
         ]);
+    }
+
+    public function fieldValue(string $key): mixed
+    {
+        $metaVal = data_get($this->meta, $key);
+        if ($metaVal !== null && $metaVal !== '') {
+            return $metaVal;
+        }
+
+        if (in_array($key, ['name', 'code', 'quantity', 'status', 'notes'], true)) {
+            return $this->{$key};
+        }
+
+        return null;
+    }
+
+    /**
+     * Build a human-readable summary label for searchable dropdowns.
+     *
+     * @param  iterable<int, CrmField>|null  $fields
+     */
+    public function displaySummary(?iterable $fields = null): string
+    {
+        $parts = [];
+        if ($fields) {
+            foreach ($fields as $field) {
+                $val = $this->fieldValue($field->key);
+                if ($val !== null && $val !== '') {
+                    $parts[] = $field->label . ': ' . $val;
+                }
+                if (count($parts) >= 3) {
+                    break;
+                }
+            }
+        }
+
+        if (empty($parts)) {
+            if (! empty($this->name)) {
+                $parts[] = $this->name;
+            }
+            if (! empty($this->code)) {
+                $parts[] = $this->code;
+            }
+        }
+
+        return ! empty($parts) ? implode(' · ', $parts) : ('Item #' . $this->id);
     }
 
     public function displayValue(string $field, mixed $value): string

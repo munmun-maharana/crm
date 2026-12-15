@@ -209,7 +209,11 @@ class User extends Authenticatable
 
     public function canAccessInventory(): bool
     {
-        return false;
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        return $this->appAccessFlag('access_inventory', $this->isCoordinator() || $this->isFrontOffice() || $this->isOperation());
     }
 
     public function canEditCustomers(): bool

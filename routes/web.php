@@ -7,6 +7,7 @@ use App\Http\Controllers\BookingSlotController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FieldController;
+use App\Http\Controllers\InventoryAllocationController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\InventoryTypeController;
 use App\Http\Controllers\MenuSettingController;
@@ -54,7 +55,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/requests', [CustomerController::class, 'requests'])->name('requests.index');
 
     Route::get('/activation', fn () => redirect()->route('dashboard'))->name('activation.index');
-    Route::get('/inventory', fn () => redirect()->route('dashboard'))->name('inventory.index');
+    Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
+    Route::post('/inventory', [InventoryController::class, 'store'])->name('inventory.store');
+    Route::put('/inventory/{inventory}', [InventoryController::class, 'update'])->name('inventory.update');
+    Route::delete('/inventory/{inventory}', [InventoryController::class, 'destroy'])->name('inventory.destroy');
+
+    Route::get('/inventory-allocation', [InventoryAllocationController::class, 'index'])->name('inventory-allocations.index');
+    Route::post('/inventory-allocation', [InventoryAllocationController::class, 'store'])->name('inventory-allocations.store');
+    Route::post('/inventory-allocation/{inventory}/release', [InventoryAllocationController::class, 'release'])->name('inventory-allocations.release');
 
     Route::get('/booking-slots', [BookingSlotController::class, 'index'])->name('booking-slots.index');
     Route::post('/booking-slots/{bookingSlot}/book', [BookingSlotController::class, 'book'])->name('booking-slots.book');
@@ -120,6 +128,10 @@ Route::middleware('auth')->group(function () {
             return redirect()->route('settings.index', ['tab' => $tab]);
         })->name('operation-settings.index');
         Route::put('/operation-setting', [OperationSettingController::class, 'update'])->name('operation-settings.update');
+
+        Route::post('/inventory-types', [InventoryTypeController::class, 'store'])->name('inventory-types.store');
+        Route::put('/inventory-types/{inventoryType}', [InventoryTypeController::class, 'update'])->name('inventory-types.update');
+        Route::delete('/inventory-types/{inventoryType}', [InventoryTypeController::class, 'destroy'])->name('inventory-types.destroy');
         Route::put('/whatsapp-setting', [WhatsappSettingController::class, 'update'])->name('whatsapp-settings.update');
 
         Route::post('/booking-slots', [BookingSlotController::class, 'store'])->name('booking-slots.store');

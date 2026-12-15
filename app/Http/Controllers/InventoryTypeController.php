@@ -16,7 +16,7 @@ class InventoryTypeController extends Controller
 
         $max = (int) InventoryType::max('sort_order');
 
-        InventoryType::create([
+        $type = InventoryType::create([
             'name' => trim($data['name']),
             'key' => InventoryType::makeKey($data['name']),
             'sort_order' => $max + 1,
@@ -25,8 +25,8 @@ class InventoryTypeController extends Controller
         ]);
 
         return redirect()
-            ->route('settings.index', ['tab' => 'inventory'])
-            ->with('success', 'Inventory type added.');
+            ->route('settings.index', ['tab' => 'inventory', 'inv_type' => $type->id])
+            ->with('success', 'Inventory category "' . $type->name . '" added.');
     }
 
     public function update(Request $request, InventoryType $inventoryType): RedirectResponse
@@ -44,20 +44,17 @@ class InventoryTypeController extends Controller
         ]);
 
         return redirect()
-            ->route('settings.index', ['tab' => 'inventory'])
-            ->with('success', 'Inventory type updated.');
+            ->route('settings.index', ['tab' => 'inventory', 'inv_type' => $inventoryType->id])
+            ->with('success', 'Inventory category updated.');
     }
 
     public function destroy(InventoryType $inventoryType): RedirectResponse
     {
-        if ($inventoryType->is_system) {
-            return back()->withErrors(['type' => 'Default inventory types cannot be deleted. Deactivate instead.']);
-        }
-
+        \App\Models\CrmField::where('pipeline', 'inventory_' . $inventoryType->key)->delete();
         $inventoryType->delete();
 
         return redirect()
             ->route('settings.index', ['tab' => 'inventory'])
-            ->with('success', 'Inventory type deleted.');
+            ->with('success', 'Inventory category deleted.');
     }
 }

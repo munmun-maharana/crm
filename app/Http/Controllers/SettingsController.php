@@ -62,6 +62,13 @@ class SettingsController extends Controller
         $productFields = CrmField::inPipeline('products')->ordered()->get();
         $menuSettings = MenuSetting::ordered()->get();
         $inventoryTypes = InventoryType::ordered()->get();
+        $selectedInventoryTypeId = $request->integer('inv_type');
+        $selectedInventoryType = $selectedInventoryTypeId
+            ? $inventoryTypes->firstWhere('id', $selectedInventoryTypeId)
+            : $inventoryTypes->first();
+        $inventoryFields = $selectedInventoryType
+            ? CrmField::inPipeline('inventory_' . $selectedInventoryType->key)->ordered()->get()
+            : collect();
         $crmFields = $fields->map(fn ($f) => (object) ['id' => $f->id, 'key' => $f->key, 'label' => $f->label]);
 
         return view('settings.index', compact(
@@ -82,6 +89,8 @@ class SettingsController extends Controller
             'productFields',
             'menuSettings',
             'inventoryTypes',
+            'selectedInventoryType',
+            'inventoryFields',
             'crmFields',
             'slotDate',
             'bookingSlots',

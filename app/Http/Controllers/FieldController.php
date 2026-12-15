@@ -88,6 +88,10 @@ class FieldController extends Controller
         if ($pipeline === 'products') {
             return redirect()->route('settings.index', ['tab' => 'product-fields'])->with('success', 'Product field added.');
         }
+        if (str_starts_with($pipeline, 'inventory_')) {
+            $invTypeId = \App\Models\InventoryType::where('key', substr($pipeline, 10))->value('id');
+            return redirect()->route('settings.index', array_filter(['tab' => 'inventory', 'inv_type' => $invTypeId]))->with('success', 'Inventory field added.');
+        }
 
         return redirect()->route('settings.index', ['tab' => 'fields'])->with('success', 'Field added.');
     }
@@ -172,6 +176,10 @@ class FieldController extends Controller
         }
         if ($field->pipeline === 'products') {
             return redirect()->route('settings.index', ['tab' => 'product-fields'])->with('success', 'Product field updated.');
+        }
+        if (str_starts_with((string) $field->pipeline, 'inventory_')) {
+            $invTypeId = \App\Models\InventoryType::where('key', substr((string) $field->pipeline, 10))->value('id');
+            return redirect()->route('settings.index', array_filter(['tab' => 'inventory', 'inv_type' => $invTypeId]))->with('success', 'Inventory field updated.');
         }
 
         return redirect()->route('settings.index', ['tab' => 'fields'])->with('success', 'Field updated.');
@@ -344,6 +352,24 @@ class FieldController extends Controller
             });
 
             return redirect()->route('settings.index', ['tab' => 'product-fields'])->with('success', 'Product field deleted.');
+        }
+
+        if (str_starts_with($pipeline, 'inventory_')) {
+            $invType = \App\Models\InventoryType::where('key', substr($pipeline, 10))->first();
+            if ($invType) {
+                \App\Models\InventoryItem::where('inventory_type_id', $invType->id)->orderBy('id')->chunkById(100, function ($rows) use ($key) {
+                    foreach ($rows as $itemRow) {
+                        $meta = $itemRow->meta ?? [];
+                        if (is_array($meta) && array_key_exists($key, $meta)) {
+                            unset($meta[$key]);
+                            $itemRow->meta = $meta ?: null;
+                            $itemRow->save();
+                        }
+                    }
+                });
+            }
+
+            return redirect()->route('settings.index', array_filter(['tab' => 'inventory', 'inv_type' => $invType?->id]))->with('success', 'Inventory field deleted.');
         }
 
         return redirect()->route('settings.index', ['tab' => 'fields'])->with('success', 'Field deleted. Existing values cleared.');

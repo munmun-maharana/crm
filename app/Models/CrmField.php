@@ -85,6 +85,11 @@ class CrmField extends Model
 
     public static function normalizePipeline(string $pipeline): string
     {
+        if (str_starts_with($pipeline, 'inventory_')) {
+            $clean = preg_replace('/[^a-z0-9_]/', '', strtolower($pipeline));
+            return $clean !== '' ? $clean : 'crm';
+        }
+
         return match ($pipeline) {
             'operations' => 'operations',
             'booking' => 'booking',

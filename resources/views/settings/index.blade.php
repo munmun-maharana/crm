@@ -326,7 +326,30 @@
                 </div>
             </button>
 
-            {{-- 12. Security & Credentials --}}
+            {{-- 12. Dynamic Inventory --}}
+            <button type="button" @click="tab = 'inventory'"
+                    class="group text-left p-5 rounded-2xl border border-line bg-white hover:border-amber-500/40 hover:shadow-md transition-all flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <div class="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-600 flex items-center justify-center group-hover:bg-amber-600 group-hover:text-white transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                        </div>
+                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                            {{ ($inventoryTypes ?? collect())->count() }} Tabs
+                        </span>
+                    </div>
+                    <h3 class="text-sm font-bold text-slate-800 group-hover:text-amber-600 transition">Inventory Tabs &amp; Fields</h3>
+                    <p class="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
+                        Create dynamic inventory product tabs (GPS, SIM, Camera, etc.) and configure their table &amp; form fields.
+                    </p>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-amber-600 group-hover:translate-x-0.5 transition">
+                    <span>Manage Inventory</span>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                </div>
+            </button>
+
+            {{-- 13. Security & Credentials --}}
             <button type="button" @click="tab = 'security'"
                     class="group text-left p-5 rounded-2xl border border-line bg-white hover:border-slate-500/40 hover:shadow-md transition-all flex flex-col justify-between">
                 <div>
@@ -2004,6 +2027,238 @@
                         </tbody>
                     </table>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div x-show="tab === 'inventory'" x-cloak>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+                <h2 class="text-base font-bold text-ink">Dynamic Inventory Setup</h2>
+                <p class="text-[13px] text-slate-500">
+                    Create inventory product tabs (e.g. GPS, SIM, Camera) and configure each tab's table columns &amp; form fields.
+                </p>
+            </div>
+            <a href="{{ route('inventory.index', $selectedInventoryType ? ['type' => $selectedInventoryType->id] : []) }}"
+               class="inline-flex items-center gap-1.5 rounded-lg bg-brand-soft text-brand hover:bg-brand hover:text-white px-3 py-1.5 text-[12px] font-bold transition">
+                <span>Open Inventory →</span>
+            </a>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+            {{-- Left: Inventory Category Tabs --}}
+            <div class="space-y-4">
+                <div class="rounded-xl border border-amber-200/80 bg-amber-50/70 p-4">
+                    <h3 class="text-sm font-semibold mb-2.5 text-amber-950">Add Inventory Tab / Category</h3>
+                    <form method="POST" action="{{ route('inventory-types.store') }}" class="flex gap-2">
+                        @csrf
+                        <input name="name" required placeholder="e.g. GPS, SIM, Camera"
+                               class="flex-1 min-w-0 rounded-lg border border-line bg-white px-3 py-2 text-[13px]">
+                        <button class="rounded-lg bg-brand text-white font-semibold px-3.5 py-2 text-[13px] whitespace-nowrap">
+                            + Add Tab
+                        </button>
+                    </form>
+                </div>
+
+                <div class="rounded-xl border border-line bg-white overflow-hidden">
+                    <div class="px-4 py-2.5 border-b border-line bg-mist/60 flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wide text-slate-600">Product Tabs ({{ ($inventoryTypes ?? collect())->count() }})</span>
+                        <span class="text-[11px] text-slate-400">Select to edit fields</span>
+                    </div>
+
+                    @if(($inventoryTypes ?? collect())->isEmpty())
+                        <div class="p-6 text-center text-xs text-slate-500">
+                            No inventory tabs yet. Add your first category above (e.g. GPS, SIM, Camera).
+                        </div>
+                    @else
+                        <div class="divide-y divide-line">
+                            @foreach($inventoryTypes as $invType)
+                                @php
+                                    $isSelected = $selectedInventoryType && $selectedInventoryType->id === $invType->id;
+                                    $fieldCount = \App\Models\CrmField::inPipeline('inventory_' . $invType->key)->count();
+                                @endphp
+                                <div class="p-3 {{ $isSelected ? 'bg-amber-50/70 border-l-4 border-l-amber-500' : 'hover:bg-mist/30' }}">
+                                    <form method="POST" action="{{ route('inventory-types.update', $invType) }}" id="inv-type-form-{{ $invType->id }}" class="hidden">
+                                        @csrf @method('PUT')
+                                    </form>
+                                    <div class="flex items-center gap-2">
+                                        <input form="inv-type-form-{{ $invType->id }}" name="name" value="{{ $invType->name }}" required
+                                               class="flex-1 min-w-0 rounded-lg border border-line bg-white px-2.5 py-1.5 text-[13px] font-semibold">
+                                        <label class="inline-flex items-center gap-1 text-[11px] text-slate-600 shrink-0" title="Active">
+                                            <input form="inv-type-form-{{ $invType->id }}" type="checkbox" name="is_active" value="1" @checked($invType->is_active)>
+                                            <span>On</span>
+                                        </label>
+                                        <button type="submit" form="inv-type-form-{{ $invType->id }}" title="Save Tab"
+                                                class="w-7 h-7 inline-flex items-center justify-center rounded-lg border border-line text-emerald-600 hover:bg-emerald-50 transition shrink-0">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                        </button>
+                                        <form method="POST" action="{{ route('inventory-types.destroy', $invType) }}"
+                                              onsubmit="return confirm('Delete tab \'{{ $invType->name }}\' and all its fields/items?')">
+                                            @csrf @method('DELETE')
+                                            <button type="submit" title="Delete Tab"
+                                                    class="w-7 h-7 inline-flex items-center justify-center rounded-lg border border-line text-rose-600 hover:bg-rose-50 transition shrink-0">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                            </button>
+                                        </form>
+                                    </div>
+                                    <div class="mt-2 flex items-center justify-between text-[11px]">
+                                        <span class="text-slate-400">{{ $fieldCount }} fields · {{ $invType->items()->count() }} items</span>
+                                        <a href="{{ route('settings.index', ['tab' => 'inventory', 'inv_type' => $invType->id]) }}"
+                                           class="font-bold {{ $isSelected ? 'text-amber-700' : 'text-brand hover:underline' }}">
+                                            {{ $isSelected ? 'Editing Fields ✓' : 'Configure Fields →' }}
+                                        </a>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            </div>
+
+            {{-- Right: Dynamic Fields for Selected Inventory Tab --}}
+            <div class="xl:col-span-2 space-y-4">
+                @if(!$selectedInventoryType)
+                    <div class="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
+                        <div class="text-sm font-bold text-slate-700">No Inventory Tab Selected</div>
+                        <p class="text-xs text-slate-500 mt-1">
+                            Create a product tab on the left (such as <strong>GPS</strong>, <strong>SIM</strong>, or <strong>Camera</strong>) to configure its dynamic table columns and form fields.
+                        </p>
+                    </div>
+                @else
+                    <div class="rounded-xl border border-sky-200/80 bg-sky-50/75 p-4">
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <h3 class="text-sm font-semibold text-sky-950">
+                                Add Field to <span class="text-brand">{{ $selectedInventoryType->name }}</span>
+                            </h3>
+                            <span class="text-[11px] text-slate-500">pipeline: inventory_{{ $selectedInventoryType->key }}</span>
+                        </div>
+                        <form method="POST" action="{{ route('fields.store') }}" class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end" x-data="{ newType: 'text' }">
+                            @csrf
+                            <input type="hidden" name="pipeline" value="inventory_{{ $selectedInventoryType->key }}">
+                            <div class="md:col-span-4">
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Field Title *</label>
+                                <input name="label" required placeholder="e.g. IMEI Number, Model, SIM No"
+                                       class="w-full rounded-lg border border-line bg-white px-3 py-2 text-[13px]">
+                            </div>
+                            <div class="md:col-span-3">
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Field Type</label>
+                                <select name="type" x-model="newType" class="w-full rounded-lg border border-line bg-white px-3 py-2 text-[13px]">
+                                    @foreach(\App\Models\CrmField::TYPES as $typeKey => $typeLabel)
+                                        <option value="{{ $typeKey }}">{{ $typeLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="md:col-span-5" x-show="newType === 'select'" x-cloak>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Dropdown Options</label>
+                                <input name="options" placeholder="Comma separated, e.g. In Stock, Issued, Faulty"
+                                       class="w-full rounded-lg border border-line bg-white px-3 py-2 text-[13px]">
+                            </div>
+                            <div class="md:col-span-12 flex flex-wrap items-center justify-between gap-3 pt-1">
+                                <div class="flex flex-wrap items-center gap-4 text-[12px]">
+                                    <label class="flex items-center gap-1.5"><input type="checkbox" name="required" value="1"> Required</label>
+                                    <label class="flex items-center gap-1.5"><input type="checkbox" name="in_form" value="1" checked> Show in Add/Edit Form</label>
+                                    <label class="flex items-center gap-1.5"><input type="checkbox" name="in_table" value="1" checked> Show in Table</label>
+                                    <label class="flex items-center gap-1.5"><input type="checkbox" name="auto_select" value="1"> Auto select</label>
+                                </div>
+                                <button class="rounded-lg bg-brand text-white font-semibold px-4 py-2 text-[13px]">
+                                    + Add Field
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="rounded-xl border border-indigo-200/80 bg-indigo-50/45 overflow-hidden">
+                        <div class="px-4 py-3 border-b border-indigo-200/80 bg-indigo-100/70 text-[13px] text-indigo-950 flex items-center justify-between gap-2">
+                            <span><strong>{{ $selectedInventoryType->name }}</strong> Fields ({{ ($inventoryFields ?? collect())->count() }})</span>
+                            <span class="text-[11px] text-indigo-700">Changes apply immediately to Inventory → {{ $selectedInventoryType->name }}</span>
+                        </div>
+
+                        @foreach($inventoryFields ?? [] as $field)
+                            <form method="POST" action="{{ route('fields.update', $field) }}" id="field-form-{{ $field->id }}" class="hidden">
+                                @csrf @method('PUT')
+                            </form>
+                        @endforeach
+
+                        @if(($inventoryFields ?? collect())->isEmpty())
+                            <div class="p-8 text-center text-xs text-slate-500 bg-white">
+                                No fields configured for <strong>{{ $selectedInventoryType->name }}</strong> yet. Add fields above to build its form and table columns.
+                            </div>
+                        @else
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-[12px] border-collapse">
+                                    <thead>
+                                        <tr class="bg-mist text-slate-500 uppercase tracking-wide text-[11px]">
+                                            <th class="text-left font-bold px-3 py-2.5 border-b border-r border-line">Title</th>
+                                            <th class="text-left font-bold px-3 py-2.5 border-b border-r border-line">Type</th>
+                                            <th class="text-center font-bold px-2 py-2.5 border-b border-r border-line">Req</th>
+                                            <th class="text-center font-bold px-2 py-2.5 border-b border-r border-line">Form</th>
+                                            <th class="text-center font-bold px-2 py-2.5 border-b border-r border-line">Table</th>
+                                            <th class="text-center font-bold px-2 py-2.5 border-b border-r border-line">Auto</th>
+                                            <th class="text-center font-bold px-2 py-2.5 border-b border-r border-line">On</th>
+                                            <th class="text-center font-bold px-3 py-2.5 border-b border-line">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach($inventoryFields as $field)
+                                            @php $fid = 'field-form-'.$field->id; @endphp
+                                            <tr class="border-b border-line hover:bg-mist/40 bg-white" x-data="{ rowType: '{{ $field->type }}' }">
+                                                <td class="px-3 py-2.5 border-r border-line align-top">
+                                                    <input form="{{ $fid }}" name="label" value="{{ $field->label }}"
+                                                           class="w-full min-w-[140px] rounded border border-line px-2 py-1.5 text-[12px] font-semibold bg-white">
+                                                    <div class="text-[10px] text-slate-400 mt-0.5">key: {{ $field->key }}</div>
+                                                    <input form="{{ $fid }}" name="options"
+                                                           x-show="rowType === 'select'" x-cloak
+                                                           value="{{ implode(', ', $field->options ?? []) }}"
+                                                           class="w-full mt-1 rounded border border-line px-2 py-1 text-[11px]"
+                                                           placeholder="Options (comma separated)">
+                                                </td>
+                                                <td class="px-3 py-2.5 border-r border-line align-middle">
+                                                    <select form="{{ $fid }}" name="type" x-model="rowType"
+                                                            class="rounded border border-line bg-white px-2 py-1.5 text-[12px]">
+                                                        @foreach(\App\Models\CrmField::TYPES as $typeKey => $typeLabel)
+                                                            <option value="{{ $typeKey }}" @selected($field->type === $typeKey)>{{ $typeLabel }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </td>
+                                                <td class="text-center py-2 px-2 border-r border-line">
+                                                    <input type="checkbox" name="required" value="1" form="{{ $fid }}" @checked($field->required)>
+                                                </td>
+                                                <td class="text-center py-2 px-2 border-r border-line">
+                                                    <input type="checkbox" name="in_form" value="1" form="{{ $fid }}" @checked($field->in_form)>
+                                                </td>
+                                                <td class="text-center py-2 px-2 border-r border-line">
+                                                    <input type="checkbox" name="in_table" value="1" form="{{ $fid }}" @checked($field->in_table)>
+                                                </td>
+                                                <td class="text-center py-2 px-2 border-r border-line">
+                                                    <input type="checkbox" name="auto_select" value="1" form="{{ $fid }}" @checked($field->auto_select)>
+                                                </td>
+                                                <td class="text-center py-2 px-2 border-r border-line">
+                                                    <input type="checkbox" name="active" value="1" form="{{ $fid }}" @checked($field->active)>
+                                                </td>
+                                                <td class="py-2 px-2 text-center">
+                                                    <div class="inline-flex items-center gap-1">
+                                                        <button type="submit" form="{{ $fid }}" title="Save"
+                                                                class="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-line text-emerald-600 hover:bg-emerald-50 transition">
+                                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                                        </button>
+                                                        <form method="POST" action="{{ route('fields.destroy', $field) }}"
+                                                              onsubmit="return confirm('Delete field \'{{ $field->label }}\'?')">
+                                                            @csrf @method('DELETE')
+                                                            <button type="submit" title="Delete"
+                                                                    class="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-line text-rose-600 hover:bg-rose-50 transition">
+                                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @endif
+                    </div>
+                @endif
             </div>
         </div>
     </div>
