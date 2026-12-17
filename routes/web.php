@@ -57,6 +57,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/activation', fn () => redirect()->route('dashboard'))->name('activation.index');
     Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
     Route::post('/inventory', [InventoryController::class, 'store'])->name('inventory.store');
+    Route::post('/inventory/bulk-allocate', [InventoryController::class, 'bulkAllocate'])->name('inventory.bulk-allocate');
     Route::put('/inventory/{inventory}', [InventoryController::class, 'update'])->name('inventory.update');
     Route::delete('/inventory/{inventory}', [InventoryController::class, 'destroy'])->name('inventory.destroy');
 
